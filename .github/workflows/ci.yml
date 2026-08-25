@@ -1,0 +1,40 @@
+name: Formula CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Formula/mvitop.rb
+      - .github/workflows/ci.yml
+  pull_request:
+    paths:
+      - Formula/mvitop.rb
+      - .github/workflows/ci.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mvitop:
+    runs-on: macos-14
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tap checkout
+        run: brew tap kimata1007/tap "$GITHUB_WORKSPACE"
+
+      - name: Check formula style
+        run: brew style kimata1007/tap/mvitop
+
+      - name: Audit formula
+        run: brew audit --strict kimata1007/tap/mvitop
+
+      - name: Install formula
+        run: brew install kimata1007/tap/mvitop
+
+      - name: Test formula
+        run: brew test kimata1007/tap/mvitop
