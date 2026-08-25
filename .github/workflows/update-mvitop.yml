@@ -1,0 +1,94 @@
+name: Update mvitop
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-mvitop
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: macos-14
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download and verify latest stable release
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/kimata1007/mvitop/releases/latest --jq .tag_name)"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "unsupported release tag: $tag" >&2
+            exit 1
+          fi
+
+          version="${tag#v}"
+          asset="mvitop-${tag}-aarch64-apple-darwin.tar.gz"
+          download_dir="$(mktemp -d)"
+          gh release download "$tag" \
+            --repo kimata1007/mvitop \
+            --pattern "$asset" \
+            --dir "$download_dir"
+
+          asset_path="$download_dir/$asset"
+          gh attestation verify "$asset_path" --repo kimata1007/mvitop
+          sha256="$(shasum -a 256 "$asset_path" | cut -d ' ' -f 1)"
+
+          mkdir "$download_dir/unpacked"
+          tar -xzf "$asset_path" -C "$download_dir/unpacked"
+          test "$(lipo -archs "$download_dir/unpacked/mvitop")" = "arm64"
+          test "$("$download_dir/unpacked/mvitop" --version)" = "mvitop $version"
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Update formula
+        env:
+          MVITOP_VERSION: ${{ steps.release.outputs.version }}
+          MVITOP_SHA256: ${{ steps.release.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby <<'RUBY'
+          path = "Formula/mvitop.rb"
+          version = ENV.fetch("MVITOP_VERSION")
+          sha256 = ENV.fetch("MVITOP_SHA256")
+          contents = File.read(path)
+
+          url_pattern = %r{https://github\.com/kimata1007/mvitop/releases/download/v[^/]+/mvitop-v[^/]+-aarch64-apple-darwin\.tar\.gz}
+          sha_pattern = /sha256 "[0-9a-f]{64}"/
+
+          raise "mvitop release URL not found" unless contents.sub!(url_pattern, "https://github.com/kimata1007/mvitop/releases/download/v#{version}/mvitop-v#{version}-aarch64-apple-darwin.tar.gz")
+          raise "mvitop SHA-256 not found" unless contents.sub!(sha_pattern, "sha256 \"#{sha256}\"")
+
+          File.write(path, contents)
+          RUBY
+
+      - name: Commit formula update
+        env:
+          MVITOP_VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Formula/mvitop.rb; then
+            echo "Formula is already current"
+            exit 0
+          fi
+
+          brew style Formula/mvitop.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/mvitop.rb
+          git commit -m "mvitop ${MVITOP_VERSION}"
+          git push
