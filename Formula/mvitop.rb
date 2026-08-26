@@ -1,8 +1,8 @@
 class Mvitop < Formula
   desc "Fast native terminal system monitor for Apple Silicon Macs"
   homepage "https://github.com/kimata1007/mvitop"
-  url "https://github.com/kimata1007/mvitop/releases/download/v0.1.0/mvitop-v0.1.0-aarch64-apple-darwin.tar.gz"
-  sha256 "0c15fa60871926c83b5f1d9e23d3f4572a75c38684413bac5fad27caf5a2d387"
+  url "https://github.com/kimata1007/mvitop/releases/download/v0.2.0/mvitop-v0.2.0-aarch64-apple-darwin.tar.gz"
+  sha256 "e694bcf5c45dbc053e0a9822640da2e42c7c6099e8d122a02413236ef8d4a446"
   license "MIT"
 
   depends_on arch: :arm64
