@@ -1,6 +1,9 @@
 name: Update mvitop
 
 on:
+  repository_dispatch:
+    types:
+      - mvitop-released
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:

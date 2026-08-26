@@ -7,10 +7,12 @@ on:
     paths:
       - Formula/mvitop.rb
       - .github/workflows/ci.yml
+      - .github/workflows/update-mvitop.yml
   pull_request:
     paths:
       - Formula/mvitop.rb
       - .github/workflows/ci.yml
+      - .github/workflows/update-mvitop.yml
 
 permissions:
   contents: read
